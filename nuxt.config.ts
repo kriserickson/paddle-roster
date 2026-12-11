@@ -39,7 +39,7 @@ export default {
   compatibilityDate: '2025-05-15',
   css: ['~/assets/css/main.css'],
   devtools: {
-    enabled: true
+    enabled: process.env.NODE_ENV !== 'production'
   },
   // devServer: {
   //   https: {

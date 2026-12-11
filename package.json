@@ -34,12 +34,13 @@
     "@supabase/supabase-js": "^2.110.8",
     "html2canvas": "^1.4.1",
     "jspdf": "^4.2.1",
-    "nuxt": "^4.5.0",
+    "nuxt": "^4.7.1",
     "pinia": "^4.0.2",
     "vue-router": "^5.2.0",
-    "zod": "^4.4.3"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@nuxt/devtools": "4.3.0",
     "@iconify-json/heroicons": "^1.2.3",
     "@iconify-json/lucide": "^1.2.119",
     "@iconify-json/mdi": "^1.2.3",
@@ -48,14 +49,14 @@
     "@vitest/ui": "^4.1.10",
     "@vue/test-utils": "^2.4.11",
     "baseline-browser-mapping": "^2.11.3",
-    "happy-dom": "^20.11.1",
+    "happy-dom": "^20.14.6",
     "oxfmt": "^0.60.0",
     "oxlint": "^1.75.0",
     "tailwindcss": "^4.3.3",
     "typescript": "^6.0.3",
     "vitest": "^4.1.10",
-    "vue": "^3.5.40",
+    "vue": "^3.5.47",
     "vue-tsc": "^3.3.8"
   },
-  "packageManager": "pnpm@11.17.0+sha512.cca3cea332ad254bb84145f966d19f4879615210346fc92c79a047f23a0d7b3cca3c3792f0076ba1f1831d277efbcf0a9119b31a9a60eca7fb3d6231f331ef72"
+  "packageManager": "pnpm@11.29.1+sha512.c13adfdbf6ba9addb9714ca4dc9538819d49c16ed3f142ff1d509c259df825378f6884aa6c673b0c67ded5d08e7ca5e052393a4d638f72ef3981472989836c73"
 }
