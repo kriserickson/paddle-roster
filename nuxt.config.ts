@@ -70,7 +70,7 @@ export default {
     key: process.env.SUPABASE_ANON_KEY,
     redirectOptions: {
       callback: '/auth/callback',
-      exclude: [],
+      exclude: ['/auth/reset-password'],
       login: '/auth/login'
     },
     url: process.env.SUPABASE_URL
