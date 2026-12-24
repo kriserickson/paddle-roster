@@ -1,7 +1,6 @@
-const IFRAME_RENDER_DELAY_MS = 500;
 const MINIMUM_IMAGE_DATA_LENGTH = 100;
-const TOTAL_HORIZONTAL_MARGIN_MM = 20;
 const PAGE_MARGIN_MM = 10;
+const MARGIN_COUNT = 2;
 
 export interface SimplePDFOptions {
   orientation?: 'portrait' | 'landscape';
@@ -50,23 +49,26 @@ export async function generatePDFFromHTML(htmlContent: string, options: SimplePD
       }
     });
 
-    // Wait for content to render
-    await new Promise(resolve => setTimeout(resolve, IFRAME_RENDER_DELAY_MS));
-
     const iframeDoc = iframe.contentDocument || iframe.contentWindow?.document;
     if (!iframeDoc || !iframeDoc.body) {
       throw new Error('Failed to access iframe document');
     }
 
-    // Convert iframe content to canvas
+    // Match the frame's viewport in the canvas clone and replace the screen padding with PDF margins.
+    const { clientHeight, clientWidth } = iframeDoc.body;
+    const padding = Math.round(parseFloat(getComputedStyle(iframeDoc.body).paddingLeft));
     const canvas = await html2canvas(iframeDoc.body, {
       allowTaint: false,
       backgroundColor: '#ffffff',
-      height: iframeDoc.body.scrollHeight,
-      logging: true,
+      height: clientHeight - MARGIN_COUNT * padding,
+      logging: false,
       scale: 2,
       useCORS: true,
-      width: iframeDoc.body.scrollWidth
+      width: clientWidth - MARGIN_COUNT * padding,
+      windowHeight: clientHeight,
+      windowWidth: clientWidth,
+      x: padding,
+      y: padding
     });
 
     // Clean up iframe
@@ -90,24 +92,14 @@ export async function generatePDFFromHTML(htmlContent: string, options: SimplePD
     const pageWidth = pdf.internal.pageSize.getWidth();
     const pageHeight = pdf.internal.pageSize.getHeight();
 
-    // Calculate image dimensions to fit page
-    const imgWidth = pageWidth - TOTAL_HORIZONTAL_MARGIN_MM; // 10mm margin on each side
-    const imgHeight = (canvas.height * imgWidth) / canvas.width;
-
-    let heightLeft = imgHeight;
-    let position = 10; // 10mm top margin
-
-    // Add first page
-    pdf.addImage(imgData, 'PNG', PAGE_MARGIN_MM, position, imgWidth, imgHeight, undefined, 'FAST');
-    heightLeft -= pageHeight - TOTAL_HORIZONTAL_MARGIN_MM;
-
-    // Add additional pages if needed
-    while (heightLeft >= 0) {
-      position = heightLeft - imgHeight + PAGE_MARGIN_MM;
-      pdf.addPage();
-      pdf.addImage(imgData, 'PNG', PAGE_MARGIN_MM, position, imgWidth, imgHeight, undefined, 'FAST');
-      heightLeft -= pageHeight - TOTAL_HORIZONTAL_MARGIN_MM;
-    }
+    // Fit the entire sheet inside the A4 margins, preserving its aspect ratio.
+    const margin = MARGIN_COUNT * PAGE_MARGIN_MM;
+    const scale = Math.min((pageWidth - margin) / canvas.width, (pageHeight - margin) / canvas.height);
+    const imgWidth = canvas.width * scale;
+    const imgHeight = canvas.height * scale;
+    const left = (pageWidth - imgWidth) / MARGIN_COUNT;
+    const top = (pageHeight - imgHeight) / MARGIN_COUNT;
+    pdf.addImage(imgData, 'PNG', left, top, imgWidth, imgHeight, undefined, 'FAST');
 
     // Save the PDF
     pdf.save(filename);

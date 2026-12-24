@@ -1,6 +1,4 @@
 <script setup lang="ts">
-const PREVIEW_RENDER_DELAY_MS = 1000;
-
 import type { GameSchedule, PrintOptions } from '~/types';
 import { generatePDFFromHTML } from '~/utils/pdfGenerator';
 
@@ -24,11 +22,6 @@ const emit = defineEmits<Emits>();
 const printStore = usePrintStore();
 const playerStore = usePlayerStore();
 const toast = useToast();
-
-// Local state
-const previewGenerated = ref(false);
-const printPreviewRef = ref<HTMLElement>();
-const generatedPreviewHTML = ref<string>('');
 
 // Local copy of print options that can be modified
 const localPrintOptions = ref<PrintOptions>(Object.assign({}, props.printOptions));
@@ -62,31 +55,12 @@ const isOpen = computed({
   }
 });
 
-// Methods
-async function generatePreview(): Promise<void> {
-  if (!props.schedule) {
-    return;
+const generatedPreviewHTML = computed(() => {
+  if (!isOpen.value || !props.schedule) {
+    return '';
   }
-
-  try {
-    // Generate HTML using the print store
-    generatedPreviewHTML.value = printStore.generatePrintHTML(
-      props.schedule as GameSchedule,
-      localPrintOptions.value,
-      playerStore
-    );
-
-    previewGenerated.value = true;
-
-    // Scroll to preview after DOM update
-    await nextTick();
-    if (printPreviewRef.value) {
-      printPreviewRef.value.scrollIntoView({ behavior: 'smooth' });
-    }
-  } catch (error) {
-    console.error('Error generating preview:', error);
-  }
-}
+  return printStore.generatePrintHTML(props.schedule, localPrintOptions.value, playerStore);
+});
 
 async function print(): Promise<void> {
   if (!props.schedule) {
@@ -124,37 +98,10 @@ async function downloadPdf(): Promise<void> {
       title: 'Generating PDF...'
     });
 
-    // Generate preview first if not already generated
-    if (!previewGenerated.value) {
-      await generatePreview();
-    }
-
-    // Wait for preview to fully render and DOM to update
-    await new Promise(resolve => setTimeout(resolve, PREVIEW_RENDER_DELAY_MS));
-
-    // Check if the preview element exists and has content
-    const previewElement = document.getElementById('print-preview-element');
-    if (!previewElement) {
-      throw new Error('Print preview element not found');
-    }
-
-    // Check if element has content
-    if (!previewElement.innerHTML || previewElement.innerHTML.trim() === '') {
-      throw new Error('Print preview element is empty');
-    }
-
-    // Make sure element is visible and has proper dimensions
-    const rect = previewElement.getBoundingClientRect();
-    if (rect.width === 0 || rect.height === 0) {
-      throw new Error('Print preview element has no dimensions');
-    }
-
     // Generate filename based on event details
     const eventTitle = localPrintOptions.value.eventTitle || 'pickleball-schedule';
     const eventDate = localPrintOptions.value.eventDate || new Date().toISOString().split('T')[0];
     const filename = `${eventTitle.toLowerCase().replace(/[^a-z0-9]/g, '-')}-${eventDate}.pdf`;
-
-    // Try the new simple PDF generator first
 
     await generatePDFFromHTML(generatedPreviewHTML.value, {
       filename: filename,
@@ -180,24 +127,6 @@ async function downloadPdf(): Promise<void> {
     });
   }
 }
-
-// Auto-generate preview when modal opens
-watch(isOpen, async newValue => {
-  if (newValue && props.schedule && !previewGenerated.value) {
-    await generatePreview();
-  }
-});
-
-// Auto-update preview when print options change
-watch(
-  localPrintOptions,
-  async () => {
-    if (isOpen.value && props.schedule && previewGenerated.value) {
-      await generatePreview();
-    }
-  },
-  { deep: true }
-);
 </script>
 
 <template>
@@ -211,9 +140,9 @@ watch(
     }"
   >
     <template #body>
-      <div class="flex gap-6 h-full min-h-[80vh]">
+      <div class="flex flex-col-reverse md:flex-row gap-6 h-full min-h-0">
         <!-- Configuration Panel (Left Side) -->
-        <div class="w-80 shrink-0 space-y-6 overflow-y-auto pr-4 border-r border-gray-200">
+        <div class="flex-1 min-h-0 md:flex-none md:w-80 space-y-6 overflow-y-auto pr-4 md:border-r border-gray-200">
           <!-- Header Configuration -->
           <div class="space-y-4">
             <h3 class="text-lg font-semibold text-gray-900">Event Information</h3>
@@ -319,27 +248,19 @@ watch(
             </div>
           </div>
           <!-- Preview Container with Paper-like appearance -->
-          <div class="flex-1 overflow-auto bg-gray-100 p-4 rounded-lg min-h-[600px] flex justify-center items-start">
+          <div class="preview-area flex-1 min-h-0 bg-gray-100 p-4 rounded-lg flex justify-center items-center">
             <div
-              v-if="previewGenerated && schedule && generatedPreviewHTML"
+              v-if="generatedPreviewHTML"
               id="print-preview-element"
-              ref="printPreviewRef"
-              class="bg-white shadow-lg print-preview-container min-w-[8.5in] min-h-[11in] w-full max-w-[11in]"
+              class="bg-white shadow-lg print-preview-container"
+              :class="localPrintOptions.orientation"
             >
               <iframe
                 class="print-preview-document"
                 title="Printable schedule preview"
                 :srcdoc="generatedPreviewHTML"
-                sandbox=""
+                sandbox="allow-scripts"
               ></iframe>
-            </div>
-
-            <div v-else class="flex items-center justify-center h-full min-h-[400px]">
-              <div class="text-center text-gray-500">
-                <Icon name="mdi:file-document-outline" class="text-6xl mb-4 mx-auto" />
-                <p class="text-lg">Click "Generate Preview" to show print preview</p>
-                <p class="text-sm mt-2">Preview will show actual print dimensions scaled to fit</p>
-              </div>
             </div>
           </div>
         </div>
@@ -384,130 +305,24 @@ watch(
   font-size: 1.5rem;
 }
 
-/* Ensure preview container uses app fonts */
-:deep(.print-preview-container) {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif !important;
+.preview-area {
+  container-type: size;
 }
 
-/* Print Preview Styles */
-.print-page-portrait {
-  width: 8.5in;
-  height: 11in;
-  transform: scale(1.1);
-  transform-origin: top center;
-  margin: 0;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
-  border: 1px solid #e5e7eb;
+.print-preview-container.landscape {
+  aspect-ratio: 11 / 8.5;
+  width: min(100cqw, calc(100cqh * 11 / 8.5));
 }
 
-.print-page-landscape {
-  width: 11in;
-  height: 8.5in;
-  transform: scale(0.9);
-  transform-origin: top center;
-  margin: 0;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
-  border: 1px solid #e5e7eb;
-}
-
-.print-preview-container {
-  color-scheme: light;
-  width: 100%;
-  min-width: 8.5in;
-  height: auto;
-  min-height: 11in;
-  padding: 0.75in;
-  box-sizing: border-box;
-  overflow: visible;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  font-size: 12pt;
-  line-height: 1.4;
-  color: #000;
-  background: white;
+.print-preview-container.portrait {
+  aspect-ratio: 8.5 / 11;
+  width: min(100cqw, calc(100cqh * 8.5 / 11));
 }
 
 .print-preview-document {
   display: block;
   width: 100%;
-  min-height: 9.5in;
+  height: 100%;
   border: 0;
-  background: #fff;
-  color-scheme: light;
-}
-
-/* Ensure the preview looks like actual print output */
-.print-preview-container :deep(.print-preview-safe) {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  font-size: 12pt;
-  line-height: 1.4;
-  color: #000;
-  background: transparent;
-  padding: 0;
-  min-height: auto;
-}
-
-.print-preview-container :deep(.header h1) {
-  font-size: 20pt;
-  margin-bottom: 6pt;
-}
-
-.print-preview-container :deep(.section h2) {
-  font-size: 16pt;
-  margin: 12pt 0 8pt 0;
-}
-
-.print-preview-container :deep(.games-grid) {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 8pt;
-  margin-bottom: 12pt;
-}
-
-.print-preview-container :deep(.game-card) {
-  border: 1pt solid #333;
-  padding: 8pt;
-  border-radius: 3pt;
-  background-color: #fafafa;
-  break-inside: avoid;
-}
-
-.print-preview-container :deep(.stats-table) {
-  font-size: 10pt;
-}
-
-.print-preview-container :deep(.player-list) {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 4pt;
-  margin-bottom: 12pt;
-}
-
-.print-preview-container :deep(.player-item) {
-  font-size: 10pt;
-  padding: 2pt 4pt;
-}
-
-/* Compact layout adjustments */
-.print-preview-container.compact :deep(.section) {
-  margin-bottom: 16pt;
-}
-
-.print-preview-container.compact :deep(.games-grid) {
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 6pt;
-}
-
-.print-preview-container.compact :deep(.game-card) {
-  padding: 6pt;
-}
-
-.print-preview-container.compact :deep(.header h1) {
-  font-size: 18pt;
-  margin-bottom: 10pt;
-}
-
-.print-preview-container.compact :deep(.section h2) {
-  font-size: 14pt;
-  margin: 10pt 0 6pt 0;
 }
 </style>

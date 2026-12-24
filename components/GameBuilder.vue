@@ -229,31 +229,19 @@ async function generateSchedule(): Promise<void> {
     <div class="builder-stats" aria-label="Schedule summary">
       <div class="builder-stat primary">
         <UIcon name="i-lucide-users-round" />
-        <span
-          ><strong>{{ selectedPlayers.length }}</strong
-          ><small>players</small></span
-        >
+        <span><strong>{{ selectedPlayers.length }}</strong><small>players</small></span>
       </div>
       <div class="builder-stat">
         <UIcon name="i-lucide-layout-grid" />
-        <span
-          ><strong>{{ effectiveCourts }}</strong
-          ><small>courts in use</small></span
-        >
+        <span><strong>{{ effectiveCourts }}</strong><small>courts in use</small></span>
       </div>
       <div class="builder-stat">
         <UIcon name="i-lucide-repeat-2" />
-        <span
-          ><strong>{{ matchingOptions.numberOfRounds }}</strong
-          ><small>rounds</small></span
-        >
+        <span><strong>{{ matchingOptions.numberOfRounds }}</strong><small>rounds</small></span>
       </div>
       <div class="builder-stat">
         <UIcon name="i-lucide-sparkles" />
-        <span
-          ><strong>{{ estimatedGames }}</strong
-          ><small>games created</small></span
-        >
+        <span><strong>{{ estimatedGames }}</strong><small>games created</small></span>
       </div>
     </div>
 

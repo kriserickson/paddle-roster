@@ -417,10 +417,7 @@ function handleExportPlayers(): void {
         <ClientOnly>
           <div class="roster-stat-content">
             <span class="stat-icon mint"><UIcon name="i-lucide-users-round" /></span>
-            <div>
-              <strong data-testid="total-players-count">{{ totalPlayers }}</strong
-              ><span>Total players</span>
-            </div>
+            <div><strong data-testid="total-players-count">{{ totalPlayers }}</strong><span>Total players</span></div>
           </div>
           <template #placeholder>
             <div class="roster-stat-content">
@@ -435,10 +432,7 @@ function handleExportPlayers(): void {
         <ClientOnly>
           <div class="roster-stat-content">
             <span class="stat-icon amber"><UIcon name="i-lucide-gauge" /></span>
-            <div>
-              <strong>{{ averageSkillLevel }}</strong
-              ><span>Average skill</span>
-            </div>
+            <div><strong>{{ averageSkillLevel }}</strong><span>Average skill</span></div>
           </div>
           <template #placeholder>
             <div class="roster-stat-content">
@@ -453,10 +447,7 @@ function handleExportPlayers(): void {
         <ClientOnly>
           <div class="roster-stat-content">
             <span class="stat-icon coral"><UIcon name="i-lucide-heart-handshake" /></span>
-            <div>
-              <strong>{{ playersWithPartners }}</strong
-              ><span>Partnered players</span>
-            </div>
+            <div><strong>{{ playersWithPartners }}</strong><span>Partnered players</span></div>
           </div>
           <template #placeholder>
             <div class="roster-stat-content">

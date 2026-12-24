@@ -238,6 +238,7 @@ function handlePasswordReset() {
                 <UInput
                   v-model="password"
                   type="password"
+                  :minlength="isSignUp ? 8 : undefined"
                   :placeholder="isSignUp ? 'Create a password' : 'Enter your password'"
                   required
                   size="lg"

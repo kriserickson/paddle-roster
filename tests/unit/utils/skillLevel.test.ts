@@ -10,7 +10,6 @@ const PRIMARY_RANGE_MIDPOINT_SAMPLE = 5.5;
 const BELOW_MINIMUM_SKILL_SAMPLE = 0.5;
 const ABOVE_MAXIMUM_SKILL_SAMPLE = 6.0;
 
-
 import { describe, expect, it } from 'vitest';
 import { getSkillLevelColor } from '../../../utils/skillLevel';
 

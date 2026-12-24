@@ -1,9 +1,18 @@
 const TWO_DECIMAL_PLACES = 2;
 const WAIT_BEFORE_PRINT = 250;
+const COMPACT_FONT_LIMIT = 0.038;
+const STANDARD_FONT_LIMIT = 0.032;
+const RESTING_NAMES_PER_ROW = 2;
 
 import { defineStore } from 'pinia';
+import latinFont from '~/assets/fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2?inline';
+import extendedLatinFont from '~/assets/fonts/atkinson-hyperlegible-next-latin-ext-wght-normal.woff2?inline';
 import { UserPreferencesApiSupabase } from '~/services/userPreferencesApiSupabase';
 import type { Game, GameSchedule, PrintOptions } from '~/types';
+
+function escapeText(value: string): string {
+  return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+}
 
 export const usePrintStore = defineStore('print', () => {
   /**
@@ -216,114 +225,169 @@ export const usePrintStore = defineStore('print', () => {
 
     `;
 
+    const landscape = options.orientation === 'landscape';
+    const title = escapeText(options.eventTitle || 'Pickleball Schedule');
     let html = `
 <!DOCTYPE html>
 <html>
 <head>
     <meta charset="UTF-8">
-    <title>${options.eventTitle || 'Pickleball Schedule'}</title>
+    <title>${title}</title>
     <style>
+        /* Embed the font so the sandboxed preview, downloaded HTML and PDF work offline. */
+        @font-face {
+            font-family: 'Atkinson Hyperlegible Next';
+            font-weight: 200 800;
+            src: url("${latinFont}") format('woff2');
+        }
+
+        @font-face {
+            font-family: 'Atkinson Hyperlegible Next';
+            font-weight: 200 800;
+            src: url("${extendedLatinFont}") format('woff2');
+            unicode-range: U+0100-02BA, U+1E00-1EFF, U+2C60-2C7F, U+A720-A7FF;
+        }
+
         @page {
-            size: ${options.orientation};
-            margin: 0.5in;
+            size: letter ${landscape ? 'landscape' : 'portrait'};
+            margin: 0.35in;
         }
 
         html {
             color-scheme: light;
-            background: #ffffff;
+            background: white;
         }
-        
+
         body {
-            font-family: Arial, sans-serif;
-            font-size: ${options.compactLayout ? '14px' : '11px'};
-            line-height: 1.2;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
             margin: 0;
-            padding: 0;
-            color: #111827;
-            background: #ffffff;
+            font: bold 18px/1.08 'Atkinson Hyperlegible Next', Arial, sans-serif;
+            color: #111;
+            print-color-adjust: exact;
+            -webkit-print-color-adjust: exact;
         }
-        
+
+        @media screen {
+            body:not(.printing) {
+                height: 100vh;
+                padding: min(3.2vmax, 5vmin);
+            }
+        }
+
+        body.printing {
+            width: ${landscape ? '10.3in' : '7.8in'};
+            /* Leave room for fractional border and page rounding in the print engine. */
+            height: calc(${landscape ? '7.8in' : '10.3in'} - 2px);
+        }
+
         .header {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: baseline;
+            justify-content: center;
+            gap: 0.1em 0.8em;
             text-align: center;
-            margin-bottom: 20px;
-            border-bottom: 2px solid #333;
-            padding-bottom: 10px;
+            overflow-wrap: anywhere;
+            margin-bottom: 0.2em;
         }
-        
+
         .header h1 {
             margin: 0;
-            font-size: ${options.compactLayout ? '18px' : '18px'};
-            font-weight: bold;
+            font-size: 1.2em;
         }
-        
-        .header .event-info {
-            margin: 5px 0;
-            font-size: ${options.compactLayout ? '14px' : '12px'};
-            color: #555;
+
+        .event-info {
+            font-size: 0.8em;
+            font-weight: normal;
         }
-        
+
         .schedule-grid {
             width: 100%;
+            height: 100%;
+            flex: 1;
+            font: inherit;
             border-collapse: collapse;
-            margin-bottom: 15px;
         }
-        
+
         .schedule-grid th,
         .schedule-grid td {
             border: 1px solid #333;
-            padding: 0;
             text-align: center;
             vertical-align: middle;
+            padding: 0;
         }
-        
-        .schedule-grid th {
-            font-weight: bold;
-            font-size: ${options.compactLayout ? '14px' : '12px'};
-            padding: 0px 2px 6px;
-        }
-        
+
+        .schedule-grid th,
         .round-header {
-            font-weight: bold;
-            font-size: ${options.compactLayout ? '14px' : '12px'};
+            font-size: 0.85em;
+            padding: 0.14em;
+            white-space: nowrap;
         }
-        
-        .game-cell {
-            font-size: ${options.compactLayout ? '14px' : '12px'};
-            line-height: 1.1;
-            min-height: ${options.compactLayout ? '40px' : '40px'};
+
+        .round-header {
+            font-size: 1em;
         }
 
         .game-holder {
-            height: 75px;
+            height: 100%;
             display: flex;
-            flex-direction: column;    
+            flex-direction: column;
         }
-        
+
         .team {
-            font-size: ${options.compactLayout ? '14px' : '12px'};       
-            font-weight: bold;     
-            flex: 1; 
+            flex: 1;
             align-content: center;
+            padding: 0.06em 0.16em;
         }
-        
-        ${colorStyles}
-        
-        .team-divider {
-            border-top: 1px solid #333;
-            margin: 2px 0;
+
+        .player {
+            display: inline-block;
+            white-space: nowrap;
         }
-        
+
+        .separator {
+            font-size: 0.78em;
+            font-weight: normal;
+        }
+
+        .rating {
+            font-size: 0.7em;
+            font-weight: normal;
+        }
+
+        .stacked-ratings .team {
+            white-space: nowrap;
+            line-height: 1;
+        }
+
+        .stacked-ratings .player,
+        .stacked-ratings .separator {
+            vertical-align: top;
+        }
+
+        .stacked-ratings .rating {
+            display: block;
+            font-size: 0.6em;
+            color: #333;
+        }
+
+        .team2 {
+            border-top: 1px solid #555;
+        }
+
         .resting-players {
-            padding: 5px;
-            border-radius: 3px;
-            font-size: ${options.compactLayout ? '14px' : '12px'};            
-            font-weight: bold;
+            padding: 0.12em 0.2em;
         }
-        
-        @media print {
-            body { -webkit-print-color-adjust: exact; }
-            .page-break { page-break-before: always; }
+
+        .resting-pairs {
+            display: grid;
+            grid-template-columns: auto auto;
+            column-gap: 0.45em;
         }
+
+        ${colorStyles}
     </style>
 </head>
 <body>
@@ -331,37 +395,20 @@ export const usePrintStore = defineStore('print', () => {
 
     // Header
     html += '<div class="header">';
-    html += `<h1>${options.eventTitle || 'Pickleball Schedule'}</h1>`;
+    html += `<h1>${title}</h1>`;
 
-    // Event info - compact layout puts everything on one line
-    if (options.eventDate || options.location || options.organizer) {
-      html += '<div class="event-info">';
-      if (options.compactLayout) {
-        // All on one line
-        const eventParts = [];
-        if (options.eventDate) {
-          eventParts.push(`Date: ${options.eventDate}`);
-        }
-        if (options.location) {
-          eventParts.push(`Location: ${options.location}`);
-        }
-        if (options.organizer) {
-          eventParts.push(`Organizer: ${options.organizer}`);
-        }
-        html += eventParts.join(' • ');
-      } else {
-        // Separate lines
-        if (options.eventDate) {
-          html += `<div>Date: ${options.eventDate}</div>`;
-        }
-        if (options.location) {
-          html += `<div>Location: ${options.location}</div>`;
-        }
-        if (options.organizer) {
-          html += `<div>Organizer: ${options.organizer}</div>`;
-        }
-      }
-      html += '</div>';
+    const eventParts = [];
+    if (options.eventDate) {
+      eventParts.push(`Date: ${escapeText(options.eventDate)}`);
+    }
+    if (options.location) {
+      eventParts.push(`Location: ${escapeText(options.location)}`);
+    }
+    if (options.organizer) {
+      eventParts.push(`Organizer: ${escapeText(options.organizer)}`);
+    }
+    if (eventParts.length) {
+      html += `<div class="event-info">${eventParts.join(' • ')}</div>`;
     }
     html += '</div>';
 
@@ -386,7 +433,7 @@ export const usePrintStore = defineStore('print', () => {
       const round = schedule.rounds[roundIndex];
       const restingPlayers = schedule.restingPlayers[roundIndex];
 
-      html += `<tr><td class="round-header">Round ${roundIndex + 1}</td>`;
+      html += `<tr><td class="round-header">${roundIndex + 1}</td>`;
 
       // Games for each court
       for (let court = 1; court <= schedule.options.numberOfCourts; court += 1) {
@@ -403,10 +450,13 @@ export const usePrintStore = defineStore('print', () => {
       if (hasRestingPlayers) {
         html += '<td class="game-cell resting-cell">';
         if (restingPlayers && restingPlayers.length > 0) {
-          const restingNames = restingPlayers
-            .map(id => getDisplayName(id, options.compactLayout ?? false))
-            .join('<br>');
-          html += `<div class="resting-players">${restingNames}</div>`;
+          const restingNames = restingPlayers.map(
+            id => `<span class="player">${escapeText(getDisplayName(id, options.compactLayout ?? false))}</span>`
+          );
+          const pairNames = options.compactLayout && restingPlayers.length > RESTING_NAMES_PER_ROW;
+          html += pairNames
+            ? `<div class="resting-players resting-pairs">${restingNames.join('')}</div>`
+            : `<div class="resting-players">${restingNames.join('<br>')}</div>`;
         } else {
           html += '-';
         }
@@ -416,7 +466,68 @@ export const usePrintStore = defineStore('print', () => {
       html += '</tr>';
     }
 
-    html += '</tbody></table></body></html>';
+    // Measure the actual text in the printable document, including any wrapped teams.
+    // The same layout runs in the preview, print window, downloaded HTML and PDF iframe.
+    html += `
+    </tbody></table>
+    <script>
+        function largestFont(grid, width, bottom) {
+            let low = 1;
+            let high = Math.max(width, bottom) * ${options.compactLayout ? COMPACT_FONT_LIMIT : STANDARD_FONT_LIMIT};
+            while (high - low > 0.25) {
+                const size = (low + high) / 2;
+                document.body.style.fontSize = size + 'px';
+                const table = grid.getBoundingClientRect();
+                if (table.width <= width && table.bottom <= bottom) {
+                    low = size;
+                } else {
+                    high = size;
+                }
+            }
+            return low;
+        }
+
+        function fitSchedule() {
+            const body = document.body;
+            const grid = document.querySelector('.schedule-grid');
+            const padding = parseFloat(getComputedStyle(body).paddingLeft);
+            const bounds = body.getBoundingClientRect();
+            const width = Math.ceil(bounds.width - 2 * padding);
+            const bottom = bounds.bottom - padding;
+
+            // Measure the natural height before distributing spare space between rounds.
+            grid.style.flex = 'none';
+            grid.style.height = 'auto';
+            grid.classList.remove('stacked-ratings');
+            let size = largestFont(grid, width, bottom);
+            // Keep teammates on one line when moving ratings below their names allows larger type.
+            if (grid.querySelector('.separator') && grid.querySelector('.rating')) {
+                grid.classList.add('stacked-ratings');
+                const stacked = largestFont(grid, width, bottom);
+                if (stacked >= size) {
+                    size = stacked;
+                } else {
+                    grid.classList.remove('stacked-ratings');
+                }
+            }
+            body.style.fontSize = size + 'px';
+            grid.style.height = '100%';
+            grid.style.flex = '1';
+        }
+
+        fitSchedule();
+        document.fonts.ready.then(fitSchedule);
+        window.addEventListener('resize', fitSchedule);
+        window.addEventListener('beforeprint', () => {
+            document.body.classList.add('printing');
+            fitSchedule();
+        });
+        window.addEventListener('afterprint', () => {
+            document.body.classList.remove('printing');
+            fitSchedule();
+        });
+    </script>
+    </body></html>`;
 
     return html;
   }
@@ -429,63 +540,19 @@ export const usePrintStore = defineStore('print', () => {
     options: PrintOptions,
     getDisplayName?: (id: string, compactMode: boolean) => string
   ): string {
-    const displayNameFn = getDisplayName || ((id: string, _: boolean) => playerName(id));
-    const isCompactLayout = options.compactLayout ?? false;
-
-    const team1Player1 = displayNameFn(game.team1[0], isCompactLayout);
-    const team1Player2 = displayNameFn(game.team1[1], isCompactLayout);
-    const team2Player1 = displayNameFn(game.team2[0], isCompactLayout);
-    const team2Player2 = displayNameFn(game.team2[1], isCompactLayout);
-
-    let html = '<div class="game-holder">';
-
-    html += `<div class="team team1">`;
-    if (options.compactLayout) {
-      // Compact layout: players on same line with &, line divider instead of "vs"
-      if (options.showRatings) {
-        const skill1 = getPlayerSkill(game.team1[0]);
-        const skill2 = getPlayerSkill(game.team1[1]);
-        html += `${team1Player1} (${formatSkillLevel(skill1)}) & ${team1Player2} (${formatSkillLevel(skill2)})`;
-      } else {
-        html += `${team1Player1} & ${team1Player2}`;
-      }
-      html += '</div>';
-
-      html += `<div class="team team2">`;
-      if (options.showRatings) {
-        const skill1 = getPlayerSkill(game.team2[0]);
-        const skill2 = getPlayerSkill(game.team2[1]);
-        html += `${team2Player1} (${formatSkillLevel(skill1)}) & ${team2Player2} (${formatSkillLevel(skill2)})`;
-      } else {
-        html += `${team2Player1} & ${team2Player2}`;
-      }
-    } else {
-      // Standard layout: separate lines for each player, "vs" divider
-      if (options.showRatings) {
-        const skill1 = getPlayerSkill(game.team1[0]);
-        const skill2 = getPlayerSkill(game.team1[1]);
-        html += `${team1Player1} (${formatSkillLevel(skill1)}) <br>${team1Player2} (${formatSkillLevel(skill2)})`;
-      } else {
-        html += `${team1Player1}<br>${team1Player2}`;
-      }
-      html += '</div>';
-
-      html += '<div class="team-divider"></div>';
-
-      html += `<div class="team team2">`;
-      if (options.showRatings) {
-        const skill1 = getPlayerSkill(game.team2[0]);
-        const skill2 = getPlayerSkill(game.team2[1]);
-        html += `${team2Player1} (${formatSkillLevel(skill1)}) <br>${team2Player2} (${formatSkillLevel(skill2)})`;
-      } else {
-        html += `${team2Player1}<br>${team2Player2}`;
-      }
+    function player(id: string): string {
+      const name = escapeText(getDisplayName?.(id, options.compactLayout ?? false) ?? playerName(id));
+      const rating = options.showRatings
+        ? ` <span class="rating">(${formatSkillLevel(getPlayerSkill(id))})</span>`
+        : '';
+      return `<span class="player">${name}${rating}</span>`;
     }
-    html += '</div>';
 
-    html += '</div>';
-
-    return html;
+    const separator = options.compactLayout ? ' <span class="separator">&amp;</span>&nbsp;' : '<br>';
+    return `<div class="game-holder">
+      <div class="team team1">${game.team1.map(player).join(separator)}</div>
+      <div class="team team2">${game.team2.map(player).join(separator)}</div>
+    </div>`;
   }
 
   function printSchedule(

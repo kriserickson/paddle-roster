@@ -43,8 +43,7 @@ function handleCancel(): void {
 
         <div class="bg-red-50 border-l-4 border-paddle-red p-4 rounded">
           <p class="text-gray-900">
-            Are you sure you want to delete <strong class="text-paddle-red">{{ playerToDelete?.name }}</strong
-            >?
+            Are you sure you want to delete <strong class="text-paddle-red">{{ playerToDelete?.name }}</strong>?
           </p>
           <p class="text-sm text-gray-600 mt-2">This action cannot be undone.</p>
         </div>

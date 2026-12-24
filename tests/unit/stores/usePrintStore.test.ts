@@ -38,7 +38,7 @@ describe('roster-specific Event Name', () => {
         upsert
       })
     }));
-    vi.stubGlobal('useSupabaseUser', () => ref({ id: 'test-user' }));
+    vi.stubGlobal('useSupabaseUser', () => ref({ sub: 'test-user' }));
   });
 
   afterEach(() => {
@@ -67,10 +67,21 @@ describe('roster-specific Event Name', () => {
       expect.objectContaining({
         print_event_title: '',
         print_location: 'New courts',
-        print_orientation: 'portrait'
+        print_orientation: 'portrait',
+        user_id: 'test-user'
       }),
       { onConflict: 'user_id' }
     );
     expect(store.printOptions.eventTitle).toBe('This roster only');
+  });
+
+  it('skips the upsert if the user signs out before saving', async () => {
+    const user = ref<{ sub: string } | null>({ sub: 'test-user' });
+    vi.stubGlobal('useSupabaseUser', () => user);
+    const store = usePrintStore();
+    user.value = null;
+
+    await expect(store.saveUserPrintPreferences()).rejects.toThrow('User must be authenticated to save preferences');
+    expect(upsert).not.toHaveBeenCalled();
   });
 });

@@ -2,7 +2,7 @@
  * Supabase API service for user preferences
  */
 import type { MatchingOptions, PrintOptions } from '~/types';
-import type { Database, UserPreferencesRow } from '~/types/database.types';
+import type { Database, UserPreferencesInsert, UserPreferencesRow } from '~/types/database.types';
 
 export interface UserPreferences {
   matchingOptions: MatchingOptions;
@@ -136,8 +136,12 @@ export class UserPreferencesApiSupabase {
   /**
    * Map UserPreferences interface to database row format
    */
-  private mapUserPreferencesToRow(preferences: UserPreferences): Partial<UserPreferencesRow> {
+  private mapUserPreferencesToRow(preferences: UserPreferences): UserPreferencesInsert {
     const user = useSupabaseUser();
+    const userId = user.value?.sub || user.value?.id;
+    if (!userId) {
+      throw new Error('User must be authenticated to save preferences');
+    }
 
     return {
       balance_skill_levels: preferences.matchingOptions.balanceSkillLevels,
@@ -155,7 +159,7 @@ export class UserPreferencesApiSupabase {
       print_orientation: preferences.printOptions.orientation,
       print_show_ratings: preferences.printOptions.showRatings,
       respect_partner_preferences: preferences.matchingOptions.respectPartnerPreferences,
-      user_id: user.value?.id
+      user_id: userId
     };
   }
 }
