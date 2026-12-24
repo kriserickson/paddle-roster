@@ -8,7 +8,7 @@ import { defineStore } from 'pinia';
 import latinFont from '~/assets/fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2?inline';
 import extendedLatinFont from '~/assets/fonts/atkinson-hyperlegible-next-latin-ext-wght-normal.woff2?inline';
 import { UserPreferencesApiSupabase } from '~/services/userPreferencesApiSupabase';
-import type { Game, GameSchedule, PrintOptions } from '~/types';
+import type { GameSchedule, PrintOptions } from '~/types';
 
 function escapeText(value: string): string {
   return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
@@ -169,20 +169,20 @@ export const usePrintStore = defineStore('print', () => {
 
         /* Round header alternates opposite to resting:
            odd rounds = peach (matches game cells), even rounds = white */
-        tbody tr:nth-child(odd) td.round-header {
+        tbody:nth-of-type(odd) td.round-header {
             background-color: #fce5cd;
         }
 
-        tbody tr:nth-child(even) td.round-header {
+        tbody:nth-of-type(even) td.round-header {
             background-color: #ffffff;
         }
 
         /* Resting: whole td coloured (different colour from game cells), content transparent */
-        tbody tr:nth-child(odd) td.resting-cell {
+        tbody:nth-of-type(odd) td.resting-cell {
             background-color: #ffffff;
         }
 
-        tbody tr:nth-child(even) td.resting-cell {
+        tbody:nth-of-type(even) td.resting-cell {
             background-color: #cce4f7;
         }
 
@@ -202,20 +202,20 @@ export const usePrintStore = defineStore('print', () => {
         }
 
         /* Round header alternates opposite to resting */
-        tbody tr:nth-child(odd) td.round-header {
+        tbody:nth-of-type(odd) td.round-header {
             background: #b0b0b0;
         }
 
-        tbody tr:nth-child(even) td.round-header {
+        tbody:nth-of-type(even) td.round-header {
             background: #ffffff;
         }
 
         /* Resting: whole td coloured, content transparent */
-        tbody tr:nth-child(odd) td.resting-cell {
+        tbody:nth-of-type(odd) td.resting-cell {
             background: #ffffff;
         }
 
-        tbody tr:nth-child(even) td.resting-cell {
+        tbody:nth-of-type(even) td.resting-cell {
             background: #b0b0b0;
         }
 
@@ -277,7 +277,7 @@ export const usePrintStore = defineStore('print', () => {
         }
 
         body.printing {
-            width: ${landscape ? '10.3in' : '7.8in'};
+            width: calc(${landscape ? '10.3in' : '7.8in'} - 2px);
             /* Leave room for fractional border and page rounding in the print engine. */
             height: calc(${landscape ? '7.8in' : '10.3in'} - 2px);
         }
@@ -330,16 +330,9 @@ export const usePrintStore = defineStore('print', () => {
             font-size: 1em;
         }
 
-        .game-holder {
-            height: 100%;
-            display: flex;
-            flex-direction: column;
-        }
-
-        .team {
-            flex: 1;
-            align-content: center;
+        .schedule-grid td.team {
             padding: 0.06em 0.16em;
+            white-space: ${options.compactLayout && landscape ? 'nowrap' : 'normal'};
         }
 
         .player {
@@ -371,10 +364,6 @@ export const usePrintStore = defineStore('print', () => {
             display: block;
             font-size: 0.6em;
             color: #333;
-        }
-
-        .team2 {
-            border-top: 1px solid #555;
         }
 
         .resting-players {
@@ -426,29 +415,34 @@ export const usePrintStore = defineStore('print', () => {
     if (hasRestingPlayers) {
       html += '<th>Resting</th>';
     }
-    html += '</tr></thead><tbody>';
+    html += '</tr></thead>';
 
-    // Data rows
+    // Each team gets a shared row so the dividers line up across all courts.
+    const separator = options.compactLayout ? ' <span class="separator">&amp;</span>&nbsp;' : '<br>';
+
+    function player(id: string): string {
+      const name = escapeText(getDisplayName(id, options.compactLayout ?? false));
+      const rating = options.showRatings
+        ? ` <span class="rating">(${formatSkillLevel(getPlayerSkill(id))})</span>`
+        : '';
+      return `<span class="player">${name}${rating}</span>`;
+    }
+
     for (let roundIndex = 0; roundIndex < schedule.rounds.length; roundIndex += 1) {
       const round = schedule.rounds[roundIndex];
       const restingPlayers = schedule.restingPlayers[roundIndex];
+      const games = Array.from({ length: schedule.options.numberOfCourts }, (_, index) =>
+        round?.find(game => game.court === index + 1)
+      );
 
-      html += `<tr><td class="round-header">${roundIndex + 1}</td>`;
-
-      // Games for each court
-      for (let court = 1; court <= schedule.options.numberOfCourts; court += 1) {
-        const game = round?.find(g => g.court === court);
-
-        html += '<td class="game-cell">';
-        if (game) {
-          html += generateGameHTML(game, playerName, formatSkillLevel, getPlayerSkill, options, getDisplayName);
-        }
-        html += '</td>';
+      html += `<tbody><tr><td rowspan="2" class="round-header">${roundIndex + 1}</td>`;
+      for (const game of games) {
+        html += `<td class="team team1">${game?.team1.map(player).join(separator) ?? ''}</td>`;
       }
 
       // Resting players
       if (hasRestingPlayers) {
-        html += '<td class="game-cell resting-cell">';
+        html += '<td rowspan="2" class="resting-cell">';
         if (restingPlayers && restingPlayers.length > 0) {
           const restingNames = restingPlayers.map(
             id => `<span class="player">${escapeText(getDisplayName(id, options.compactLayout ?? false))}</span>`
@@ -463,13 +457,17 @@ export const usePrintStore = defineStore('print', () => {
         html += '</td>';
       }
 
-      html += '</tr>';
+      html += '</tr><tr>';
+      for (const game of games) {
+        html += `<td class="team team2">${game?.team2.map(player).join(separator) ?? ''}</td>`;
+      }
+      html += '</tr></tbody>';
     }
 
     // Measure the actual text in the printable document, including any wrapped teams.
     // The same layout runs in the preview, print window, downloaded HTML and PDF iframe.
     html += `
-    </tbody></table>
+    </table>
     <script>
         function largestFont(grid, width, bottom) {
             let low = 1;
@@ -530,29 +528,6 @@ export const usePrintStore = defineStore('print', () => {
     </body></html>`;
 
     return html;
-  }
-
-  function generateGameHTML(
-    game: Game,
-    playerName: (id: string) => string,
-    formatSkillLevel: (level: number) => string,
-    getPlayerSkill: (id: string) => number,
-    options: PrintOptions,
-    getDisplayName?: (id: string, compactMode: boolean) => string
-  ): string {
-    function player(id: string): string {
-      const name = escapeText(getDisplayName?.(id, options.compactLayout ?? false) ?? playerName(id));
-      const rating = options.showRatings
-        ? ` <span class="rating">(${formatSkillLevel(getPlayerSkill(id))})</span>`
-        : '';
-      return `<span class="player">${name}${rating}</span>`;
-    }
-
-    const separator = options.compactLayout ? ' <span class="separator">&amp;</span>&nbsp;' : '<br>';
-    return `<div class="game-holder">
-      <div class="team team1">${game.team1.map(player).join(separator)}</div>
-      <div class="team team2">${game.team2.map(player).join(separator)}</div>
-    </div>`;
   }
 
   function printSchedule(

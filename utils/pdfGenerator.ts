@@ -2,6 +2,43 @@ const MINIMUM_IMAGE_DATA_LENGTH = 100;
 const PAGE_MARGIN_MM = 10;
 const MARGIN_COUNT = 2;
 
+async function captureSchedule(body: HTMLElement): Promise<HTMLCanvasElement> {
+  const { default: html2canvas } = await import('html2canvas');
+  const { clientHeight, clientWidth } = body;
+  const padding = Math.round(parseFloat(getComputedStyle(body).paddingLeft));
+
+  // html2canvas measures text baselines with a 1px image in the host document.
+  // Tailwind's block images move that marker onto the next line.
+  const measurementStyle = document.createElement('style');
+  measurementStyle.textContent =
+    'body > div[style*="visibility: hidden"] > img[width="1"][height="1"] { display: inline; }';
+  const fonts = [...body.ownerDocument.fonts].filter(font => font.status === 'loaded');
+  for (const font of fonts) {
+    document.fonts.add(font);
+  }
+  document.head.appendChild(measurementStyle);
+  try {
+    return await html2canvas(body, {
+      allowTaint: false,
+      backgroundColor: '#ffffff',
+      height: clientHeight - MARGIN_COUNT * padding,
+      logging: false,
+      scale: 2,
+      useCORS: true,
+      width: clientWidth - MARGIN_COUNT * padding,
+      windowHeight: clientHeight,
+      windowWidth: clientWidth,
+      x: padding,
+      y: padding
+    });
+  } finally {
+    measurementStyle.remove();
+    for (const font of fonts) {
+      document.fonts.delete(font);
+    }
+  }
+}
+
 export interface SimplePDFOptions {
   orientation?: 'portrait' | 'landscape';
   filename?: string;
@@ -17,16 +54,13 @@ export async function generatePDFFromHTML(htmlContent: string, options: SimplePD
   }
 
   const { orientation = 'landscape', filename = 'document.pdf' } = options;
+  const iframe = document.createElement('iframe');
 
   try {
     // Dynamic imports for client-side only
-    const [jsPDFModule, html2canvasModule] = await Promise.all([import('jspdf'), import('html2canvas')]);
-
-    const jsPDF = jsPDFModule.default;
-    const html2canvas = html2canvasModule.default;
+    const { default: jsPDF } = await import('jspdf');
 
     // Create a temporary iframe to render the HTML
-    const iframe = document.createElement('iframe');
     iframe.style.position = 'absolute';
     iframe.style.top = '-9999px';
     iframe.style.left = '0';
@@ -54,25 +88,8 @@ export async function generatePDFFromHTML(htmlContent: string, options: SimplePD
       throw new Error('Failed to access iframe document');
     }
 
-    // Match the frame's viewport in the canvas clone and replace the screen padding with PDF margins.
-    const { clientHeight, clientWidth } = iframeDoc.body;
-    const padding = Math.round(parseFloat(getComputedStyle(iframeDoc.body).paddingLeft));
-    const canvas = await html2canvas(iframeDoc.body, {
-      allowTaint: false,
-      backgroundColor: '#ffffff',
-      height: clientHeight - MARGIN_COUNT * padding,
-      logging: false,
-      scale: 2,
-      useCORS: true,
-      width: clientWidth - MARGIN_COUNT * padding,
-      windowHeight: clientHeight,
-      windowWidth: clientWidth,
-      x: padding,
-      y: padding
-    });
-
-    // Clean up iframe
-    document.body.removeChild(iframe);
+    await iframeDoc.fonts.ready;
+    const canvas = await captureSchedule(iframeDoc.body);
 
     // Create PDF
     const imgData = canvas.toDataURL('image/png', 1.0);
@@ -106,5 +123,7 @@ export async function generatePDFFromHTML(htmlContent: string, options: SimplePD
   } catch (error) {
     console.error('Error generating PDF from HTML:', error);
     throw new Error(`Failed to generate PDF: ${error instanceof Error ? error.message : 'Unknown error'}`);
+  } finally {
+    iframe.remove();
   }
 }
